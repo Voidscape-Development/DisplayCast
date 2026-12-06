@@ -1,0 +1,87 @@
+using System.Diagnostics;
+using Microsoft.Win32;
+
+namespace DisplayCast;
+
+static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        using var single = new Mutex(true, "DisplayCast", out var first);
+        if (!first) return;
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        try { Sources.Init(); App.Start(); }
+        catch (Exception e) { MessageBox.Show(e.Message, "DisplayCast", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+        Application.Run();
+    }
+}
+
+/// <summary>Owns the config and the per-display windows. All members run on the UI thread; other threads go through <see cref="Invoke"/>.</summary>
+static class App
+{
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public static readonly Config Config = Config.Load();
+    static readonly Dictionary<string, ScreenWindow> windows = [];
+    static readonly Control ui = new();
+    static readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "DisplayCast" };
+
+    public static bool RunAtStartup
+    {
+        get => Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue("DisplayCast") != null;
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) key.SetValue("DisplayCast", $"\"{Environment.ProcessPath}\""); else key.DeleteValue("DisplayCast", false);
+        }
+    }
+
+    public static void Start()
+    {
+        _ = ui.Handle; // create the handle so other threads can Invoke
+        foreach (var id in Screen.AllScreens.Select(Id)) Config.Screens[id] = State(id) with { Visible = State(id).ShowOnStartup };
+        Apply();
+        SystemEvents.DisplaySettingsChanged += (_, _) => ui.BeginInvoke(Apply);
+        Api.Start();
+
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Open web interface", null, (_, _) => Process.Start(new ProcessStartInfo($"http://localhost:{Config.Port}") { UseShellExecute = true }));
+        menu.Items.Add("Show all", null, (_, _) => SetAll(true));
+        menu.Items.Add("Hide all", null, (_, _) => SetAll(false));
+        var auto = new ToolStripMenuItem("Run at Windows startup", null, (_, _) => RunAtStartup = !RunAtStartup);
+        menu.Items.Add(auto);
+        menu.Items.Add("Exit", null, (_, _) => { tray.Visible = false; Environment.Exit(0); });
+        menu.Opening += (_, _) => auto.Checked = RunAtStartup;
+        tray.ContextMenuStrip = menu;
+        tray.Visible = true;
+    }
+
+    public static T Invoke<T>(Func<T> f) => ui.Invoke(f);
+    public static string Id(Screen s) => s.DeviceName.TrimStart('\\', '.');
+    public static ScreenState State(string id) => Config.Screens.GetValueOrDefault(id) ?? new();
+
+    public static void SetAll(bool visible)
+    {
+        foreach (var id in Screen.AllScreens.Select(Id)) Config.Screens[id] = State(id) with { Visible = visible };
+        Apply();
+    }
+
+    public static void ApplyPreset(Dictionary<string, ScreenState> preset)
+    {
+        foreach (var (id, st) in preset) Config.Screens[id] = st with { ShowOnStartup = State(id).ShowOnStartup };
+        Apply();
+    }
+
+    /// <summary>Pushes the config to the windows (creating them for new displays, hiding those of unplugged ones) and saves it.</summary>
+    public static void Apply()
+    {
+        foreach (var s in Screen.AllScreens)
+        {
+            if (!windows.TryGetValue(Id(s), out var w)) windows[Id(s)] = w = new ScreenWindow();
+            w.Apply(s, State(Id(s)));
+        }
+        foreach (var id in windows.Keys.Except(Screen.AllScreens.Select(Id))) windows[id].Apply(Screen.PrimaryScreen!, new());
+        Config.Save();
+    }
+}
