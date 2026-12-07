@@ -22,11 +22,12 @@ sock.on("message", (msg, from) => {
 sock.on("error", (e) => streamDeck.logger.error(`Discovery: ${e.message}`));
 sock.bind(5368, () => { join(); setInterval(join, 30000); }); // re-join so newly connected networks are picked up
 
+const auth = (password) => (password ? { Authorization: "Basic " + Buffer.from(":" + password).toString("base64") } : {});
+
 /** Calls the DisplayCast REST API; every call returns the full state. */
 async function api({ instance, password }, path = "state", method = "GET", body) {
-	const auth = password ? { Authorization: "Basic " + Buffer.from(":" + password).toString("base64") } : {};
 	const r = await fetch(`${instance}/api/${path}`, {
-		method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(3000), headers: { "Content-Type": "application/json", ...auth },
+		method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(3000), headers: { "Content-Type": "application/json", ...auth(password) },
 	});
 	if (!r.ok) throw new Error(r.status === 401 ? "Wrong password" : `${r.status} ${r.statusText}`);
 	const state = await r.json();
@@ -67,14 +68,45 @@ streamDeck.actions.onKeyDown(async ({ action, payload: { settings: s } }) => {
 	}
 });
 
-// Keep key states in step with changes made elsewhere (web UI, other decks): one state read per instance every 2 s.
-setInterval(async () => {
-	const keys = await Promise.all([...streamDeck.actions].map(async (a) => [a, await a.getSettings()]));
-	const states = new Map();
-	for (const [a, s] of keys.filter(([, s]) => s.instance)) {
-		if (!states.has(s.instance)) states.set(s.instance, api(s).catch(() => null));
-		show(a, s, await states.get(s.instance));
+// Keep key states in step with changes made elsewhere (web UI, other decks): one event stream per instance pushes its state on every change.
+const streams = new Map(); // instance -> { state, password }
+async function refresh(instance) {
+	for (const a of streamDeck.actions) {
+		const s = await a.getSettings();
+		if (!instance || s.instance === instance) show(a, s, streams.get(s.instance)?.state);
 	}
+}
+async function watch(instance, stream) {
+	for (;;) {
+		try {
+			const r = await fetch(`${instance}/api/events`, { headers: auth(stream.password) });
+			if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+			let buf = "";
+			for await (const chunk of r.body.pipeThrough(new TextDecoderStream())) {
+				const events = (buf += chunk).split("\n\n");
+				buf = events.pop();
+				for (const e of events.filter((e) => e.startsWith("data: "))) stream.state = JSON.parse(e.slice(6));
+				if (events.length) refresh(instance);
+			}
+		} catch (e) {
+			streamDeck.logger.warn(`${instance}: ${e.message}`);
+		}
+		stream.state = null;
+		refresh(instance);
+		await new Promise((r) => setTimeout(r, 3000)); // reconnect
+	}
+}
+// Every 2 s: start streams for newly configured instances, and keep the peers they list counted as found.
+setInterval(async () => {
+	for (const a of streamDeck.actions) {
+		const s = await a.getSettings();
+		if (!s.instance) continue;
+		const stream = streams.get(s.instance) ?? {};
+		stream.password = s.password;
+		if (!streams.has(s.instance)) watch(s.instance, streams.set(s.instance, stream) && stream);
+	}
+	streams.forEach((st) => st.state?.peers.forEach((p) => seen(p.url, p.name)));
+	refresh();
 }, 2000);
 
 /** Property inspector: lists instances, adds/removes ones by IP, and returns the selected instance's state. */

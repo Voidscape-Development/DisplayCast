@@ -13,15 +13,17 @@ namespace DisplayCast;
 sealed class ScreenWindow : Form
 {
     static readonly ID2D1Factory D2D = D2D1.D2D1CreateFactory<ID2D1Factory>(Vortice.Direct2D1.FactoryType.MultiThreaded);
-    static readonly IDWriteTextFormat TextFont = CreateFont();
+    static readonly IDWriteTextFormat TextFont = CreateFont(20), BigFont = CreateFont(96);
 
     readonly object gate = new();
     readonly AutoResetEvent dirty = new(false);
     readonly nint hwnd;
     ID2D1HwndRenderTarget target = null!;
     ID2D1SolidColorBrush white = null!, shade = null!;
-    volatile Slot?[] slots = new Slot?[9];
+    volatile Slot?[] slots = new Slot?[Layouts.MaxSlots];
     volatile ScreenState state = new();
+    volatile string identity = "";
+    long identifyUntil;
 
     public ScreenWindow()
     {
@@ -38,9 +40,9 @@ sealed class ScreenWindow : Form
     protected override void OnMouseLeave(EventArgs e) => Cursor.Show();
     protected override void OnResize(EventArgs e) { lock (gate) target?.Resize(new SizeI(Width, Height)); }
 
-    static IDWriteTextFormat CreateFont()
+    static IDWriteTextFormat CreateFont(float size)
     {
-        var font = DWrite.DWriteCreateFactory<IDWriteFactory>().CreateTextFormat("Segoe UI", 20);
+        var font = DWrite.DWriteCreateFactory<IDWriteFactory>().CreateTextFormat("Segoe UI", size);
         font.TextAlignment = TextAlignment.Center; font.ParagraphAlignment = ParagraphAlignment.Center;
         return font;
     }
@@ -62,8 +64,8 @@ sealed class ScreenWindow : Form
     public void Apply(Screen screen, ScreenState st)
     {
         state = st;
-        var count = st.Visible ? Layouts.All[st.Layout].Length : 0; // hidden windows drop all receivers
-        var next = new Slot?[9];
+        var count = st.Visible ? Layouts.Get(st.Layout).Length : 0; // hidden windows drop all receivers
+        var next = new Slot?[Layouts.MaxSlots];
         for (var i = 0; i < next.Length; i++)
         {
             var source = i < count && i < st.Sources.Length ? st.Sources[i] : null;
@@ -73,25 +75,45 @@ sealed class ScreenWindow : Form
             if (source != null) next[i] = new Slot(this, source, key.Item2, key.Item3);
         }
         slots = next;
-        if (st.Visible) { Bounds = screen.Bounds; Show(); } else Hide();
+        if (st.Visible || Identifying) { Bounds = screen.Bounds; Show(); } else Hide();
         dirty.Set();
     }
+
+    bool Identifying => Environment.TickCount64 < Interlocked.Read(ref identifyUntil);
+
+    /// <summary>Shows <paramref name="text"/> large over the whole display for 5 s, showing the window if hidden. UI thread only.</summary>
+    public void Identify(Screen screen, string text)
+    {
+        identity = text;
+        Interlocked.Exchange(ref identifyUntil, Environment.TickCount64 + 5000);
+        Bounds = screen.Bounds; Show();
+        dirty.Set();
+    }
+
+    /// <summary>Signal of each slot of the current layout: null when empty or hidden.</summary>
+    public object?[] Status() => [.. slots.Take(Layouts.Get(state.Layout).Length).Select(s => s?.Status)];
 
     void Render()
     {
         while (true)
         {
             dirty.WaitOne(500); // new frame, or periodic repaint so "No signal" appears
-            var st = state;
-            if (!st.Visible) continue;
+            var (st, s, ident) = (state, slots, Identifying);
+            if (!st.Visible && !ident) continue;
             lock (gate)
             {
                 target.BeginDraw();
                 target.Clear(new Color4(0, 0, 0, 1));
                 var size = target.Size;
-                var rects = Layouts.All[st.Layout];
-                for (var i = 0; i < rects.Length; i++)
-                    slots[i]?.Draw(new Rect(rects[i].X * size.Width, rects[i].Y * size.Height, rects[i].Width * size.Width, rects[i].Height * size.Height), st.Labels);
+                var rects = Layouts.Get(st.Layout);
+                for (var i = 0; i < rects.Length && st.Visible; i++)
+                    s[i]?.Draw(new Rect(rects[i][0] * size.Width, rects[i][1] * size.Height, rects[i][2] * size.Width, rects[i][3] * size.Height),
+                        st.Labels, st.Fill?.ElementAtOrDefault(i) == true, st.Names?.ElementAtOrDefault(i));
+                if (ident)
+                {
+                    target.FillRectangle(new Rect(0, 0, size.Width, size.Height), shade);
+                    target.DrawText(identity, BigFont, new Rect(0, 0, size.Width, size.Height), white);
+                }
                 if (target.EndDraw().Failure) CreateTarget(); // device lost
             }
             Thread.Sleep(4); // coalesce bursts from several sources into one present
@@ -111,21 +133,27 @@ sealed class ScreenWindow : Form
         ID2D1RenderTarget? owner;
         AudioOut? sound;
         long lastFrame;
+        int width, height;
+        float fps;
 
         public Slot(ScreenWindow win, string source, bool low, bool audio)
         {
             (this.win, this.source, Key) = (win, source, (source, low, audio));
             new Thread(() =>
             {
-                using (var rx = Sources.Open(source, low, audio))
+                using (var rx = Sources.Open(source, low, audio, true))
                     while (!Stop) rx.Receive(Video, audio ? Audio : null);
                 lock (win.gate) bitmap?.Dispose();
                 sound?.Dispose();
             }) { IsBackground = true }.Start();
         }
 
-        void Video(nint data, int width, int height, int stride)
+        bool Live => Environment.TickCount64 - Volatile.Read(ref lastFrame) < 2000;
+        public object Status => Live ? new { live = true, width, height, fps = MathF.Round(fps, 2) } : new { live = false };
+
+        void Video(nint data, int width, int height, int stride, float fps)
         {
+            (this.width, this.height, this.fps) = (width, height, fps);
             lock (win.gate)
             {
                 if (owner != win.target || bitmap!.PixelSize.Width != width || bitmap.PixelSize.Height != height)
@@ -154,15 +182,17 @@ sealed class ScreenWindow : Form
         }
 
         /// <summary>Called by the render thread with the window lock held.</summary>
-        public void Draw(Rect cell, bool label)
+        public void Draw(Rect cell, bool label, bool fill, string? title)
         {
             var t = win.target;
-            var name = source[4..];
-            if (bitmap != null && owner == t && Environment.TickCount64 - Volatile.Read(ref lastFrame) < 2000)
+            var name = string.IsNullOrWhiteSpace(title) ? source[4..] : title;
+            if (bitmap != null && owner == t && Live)
             {
-                var scale = Math.Min(cell.Width / bitmap.PixelSize.Width, cell.Height / bitmap.PixelSize.Height);
+                float sx = cell.Width / bitmap.PixelSize.Width, sy = cell.Height / bitmap.PixelSize.Height, scale = fill ? Math.Max(sx, sy) : Math.Min(sx, sy);
                 float w = bitmap.PixelSize.Width * scale, h = bitmap.PixelSize.Height * scale;
+                t.PushAxisAlignedClip(cell, AntialiasMode.Aliased); // a filled source overflows its cell
                 t.DrawBitmap(bitmap, new Rect(cell.X + (cell.Width - w) / 2, cell.Y + (cell.Height - h) / 2, w, h), 1, BitmapInterpolationMode.Linear, null);
+                t.PopAxisAlignedClip();
             }
             else t.DrawText(name + "\nNo signal", TextFont, cell, win.white);
             if (!label) return;
