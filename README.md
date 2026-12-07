@@ -38,6 +38,21 @@ Open `http://<pc-address>:8080` from any device on the network (allow it through
 *Open web interface* in the tray menu. Each web interface lists the other DisplayCasts it finds on the local network under *Other DisplayCasts*,
 so you only need one address to reach them all; you can still connect to any instance by IP from there.
 
+## Stream Deck
+
+The nightly release includes `com.voidscape.displaycast.streamDeckPlugin` (Stream Deck 7.1+); double-click it to install.
+It adds three actions:
+
+- **Show / hide display**: toggle, show or hide one display or all of them. Lit while shown.
+- **Route source**: put an NDI/OMT source (or nothing) into a slot of a display. Lit while that source is there.
+- **Recall preset**: apply a saved preset.
+
+Each key picks its DisplayCast from those the plugin finds on the LAN (the same multicast announcements, plus the
+instances each reachable one lists), or one added with *Add by IP* (`192.168.1.20`, or `host:port` if not on 8080),
+which every key can then use. Keys follow changes made elsewhere every 2 seconds.
+
+To build it: `cd streamdeck && npm ci && npm run pack` (output in `streamdeck/dist`).
+
 ## Configuration
 
 Settings live in `%AppData%\DisplayCast\config.json`. Edit while the app is closed:

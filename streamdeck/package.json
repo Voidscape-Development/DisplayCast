@@ -1,0 +1,10 @@
+{
+  "name": "displaycast-streamdeck",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/plugin.js --bundle --platform=node --format=cjs --outfile=com.voidscape.displaycast.sdPlugin/bin/plugin.js",
+    "pack": "npm run build && streamdeck validate com.voidscape.displaycast.sdPlugin && streamdeck pack com.voidscape.displaycast.sdPlugin -o dist -f"
+  },
+  "dependencies": { "@elgato/streamdeck": "^3.0.7" },
+  "devDependencies": { "@elgato/cli": "^1.10.6", "esbuild": "^0.28.2" }
+}

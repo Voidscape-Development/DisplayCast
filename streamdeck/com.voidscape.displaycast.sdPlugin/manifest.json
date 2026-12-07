@@ -1,0 +1,81 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "DisplayCast",
+	"Version": "1.0.0.0",
+	"Author": "Voidscape Development",
+	"Description": "Control DisplayCast displays, sources and presets. Finds instances on the LAN or connects by IP.",
+	"URL": "https://github.com/Voidscape-Development/DisplayCast",
+	"UUID": "com.voidscape.displaycast",
+	"Icon": "imgs/plugin",
+	"Category": "DisplayCast",
+	"CategoryIcon": "imgs/category",
+	"CodePath": "bin/plugin.js",
+	"PropertyInspectorPath": "ui/inspector.html",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		},
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		}
+	],
+	"Nodejs": {
+		"Version": "24"
+	},
+	"Actions": [
+		{
+			"Name": "Show / hide display",
+			"UUID": "com.voidscape.displaycast.screen",
+			"Icon": "imgs/screen",
+			"Tooltip": "Show, hide or toggle one display or all of them.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/screen-off"
+				},
+				{
+					"Image": "imgs/screen-on"
+				}
+			]
+		},
+		{
+			"Name": "Route source",
+			"UUID": "com.voidscape.displaycast.source",
+			"Icon": "imgs/source",
+			"Tooltip": "Put an NDI or OMT source into a slot of a display. Lit while it is there.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/source-off"
+				},
+				{
+					"Image": "imgs/source-on"
+				}
+			]
+		},
+		{
+			"Name": "Recall preset",
+			"UUID": "com.voidscape.displaycast.preset",
+			"Icon": "imgs/preset",
+			"Tooltip": "Recall a saved preset of all displays.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/preset-key"
+				}
+			]
+		}
+	]
+}
