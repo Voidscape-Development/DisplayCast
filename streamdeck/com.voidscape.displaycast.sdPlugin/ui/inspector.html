@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 8px 12px; background: #2d2d2d; color: #d8d8d8; font: 9pt system-ui, "Segoe UI", sans-serif; }
+  label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  label > span:first-child { flex: 0 0 90px; text-align: right; color: #969696; }
+  select, input, button { flex: 1; min-width: 0; height: 26px; box-sizing: border-box; border: 0; border-radius: 3px; background: #3d3d3d; color: #d8d8d8; font: inherit; padding: 0 6px; }
+  button { flex: 0 0 auto; padding: 0 10px; cursor: pointer; }
+  button:hover { background: #4a4a4a; }
+  .for { display: none; }
+  body[data-action=screen] .screen, body[data-action=source] .source, body[data-action=preset] .preset { display: flex; }
+  #msg { margin: 8px 0 0 98px; color: #f87171; min-height: 1em; }
+</style>
+</head>
+<body>
+  <label><span>DisplayCast</span><select data-setting="instance"></select><button id="remove" title="Remove this manually added instance">✕</button></label>
+  <label><span>Add by IP</span><input id="address" placeholder="192.168.1.20 or host:port"><button id="add">Add</button></label>
+  <label><span>Password</span><input type="password" data-setting="password" placeholder="Only if the instance has one"></label>
+  <label class="for screen source"><span>Display</span><select data-setting="screen"></select></label>
+  <label class="for screen"><span>On press</span><select data-setting="mode"></select></label>
+  <label class="for source"><span>Slot</span><select data-setting="slot"></select></label>
+  <label class="for source"><span>Source</span><select data-setting="source"></select></label>
+  <label class="for preset"><span>Preset</span><select data-setting="preset"></select></label>
+  <div id="msg"></div>
+<script>
+  const $ = (q) => document.querySelector(q);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  let ws, context, action, settings, addError, data = { instances: [] };
+
+  window.connectElgatoStreamDeckSocket = (port, uuid, event, info, actionInfo) => {
+    ({ action, payload: { settings } } = JSON.parse(actionInfo));
+    context = uuid;
+    document.body.dataset.action = action.split(".").pop();
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    $("[data-setting=password]").value = settings.password ?? "";
+    ws.onopen = () => { send({ event, uuid }); refresh(); setInterval(refresh, 3000); };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.event !== "sendToPropertyInspector") return;
+      data = m.payload;
+      addError = data.addError ?? addError;
+      if (data.added) { addError = null; $("#address").value = ""; set("instance", data.added); }
+      render();
+    };
+  };
+  const send = (o) => ws.send(JSON.stringify(o));
+  const toPlugin = (payload) => send({ event: "sendToPlugin", action, context, payload: { settings, ...payload } });
+  const refresh = () => toPlugin({});
+  const set = (key, value) => { settings[key] = value; send({ event: "setSettings", context, payload: settings }); refresh(); };
+
+  /** Fills a select, keeping the saved value listed even when it is not available right now. */
+  function fill(key, items, placeholder) {
+    const el = $(`[data-setting=${key}]`), value = settings[key] ?? { mode: "toggle", slot: "0" }[key] ?? "";
+    if (value && !items.some(([v]) => v === value)) items.unshift([value, value + " (unavailable)"]);
+    if (placeholder != null) items.unshift(["", placeholder]);
+    const html = items.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+    if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
+    el.value = value;
+  }
+
+  function render() {
+    const st = data.state, screen = st?.screens.find((s) => s.id === settings.screen);
+    fill("instance", data.instances.map((i) => [i.url, `${i.name} — ${new URL(i.url).host}`]), "Choose…");
+    fill("screen", [...(action.endsWith("screen") ? [["*", "All displays"]] : []),
+      ...(st?.screens ?? []).map((s) => [s.id, `${s.id} · ${s.width}×${s.height}${s.primary ? " (primary)" : ""}`])], "Choose…");
+    fill("slot", (screen ? st.layouts[screen.state.layout] : [0]).map((_, i) => [String(i), `Slot ${i + 1}`]));
+    fill("source", (st?.sources ?? []).map((s) => [s, s.replace(/^(\w+):/, (_, t) => t.toUpperCase() + " · ")]), "None (clear the slot)");
+    fill("preset", (st?.presets ?? []).map((p) => [p, p]), "Choose…");
+    fill("mode", [["toggle", "Toggle"], ["show", "Show"], ["hide", "Hide"]]);
+    $("#remove").hidden = !data.instances.some((i) => i.manual && i.url === settings.instance);
+    $("#msg").textContent = addError ?? data.error ?? "";
+  }
+
+  document.querySelectorAll("[data-setting]").forEach((el) => (el.onchange = () => set(el.dataset.setting, el.value)));
+  $("#add").onclick = () => $("#address").value.trim() && toPlugin({ add: $("#address").value });
+  $("#address").oninput = () => { addError = null; render(); };
+  $("#address").onkeydown = (e) => e.key === "Enter" && $("#add").click();
+  $("#remove").onclick = () => toPlugin({ remove: settings.instance });
+</script>
+</body>
+</html>
