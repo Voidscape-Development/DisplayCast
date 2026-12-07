@@ -22,7 +22,7 @@
   .btn:hover { border-color: #4c8dff; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .icon { width: 40px; padding: 0; display: grid; place-items: center; background: var(--bg); }
-  select, input[type=text] { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--bg); width: 100%; min-width: 0; }
+  select, input[type=text], input[type=number], input[type=password], input[type=time] { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--bg); width: 100%; min-width: 0; }
   input[type=range], input[type=checkbox] { accent-color: #4c8dff; }
   label { color: var(--soft); font-size: 13px; }
   label.check { display: flex; align-items: center; gap: 8px; min-height: 32px; }
@@ -47,6 +47,20 @@
   .slot { height: 100%; border: 1px solid #2e3540; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; font-size: 12px; }
   .slot.empty { border-style: dashed; border-color: #3a404a; background: #111317; color: var(--dim); align-items: center; justify-content: center; }
   .slot.off { opacity: .6; }
+  .slot { text-shadow: 0 1px 3px #000; }
+  .sig { margin-left: auto; font-weight: 500; }
+  .sig.bad { color: #fca5a5; }
+  .thumb { flex: none; width: 64px; aspect-ratio: 16 / 9; border-radius: 4px; background: var(--well) center / cover; }
+  a.btn, label.btn { display: inline-grid; place-items: center; text-decoration: none; color: var(--text); font-size: 14px; }
+  summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+  .slotopt { display: grid; grid-template-columns: 52px minmax(0, 1fr) 84px; gap: 8px; align-items: center; margin-top: 8px; }
+  .board { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: crosshair;
+    background: var(--well) 0 0 / calc(100% / 12) calc(100% / 12); background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); }
+  .board div { position: absolute; border: 2px solid #4c8dff; background: #2563eb33; border-radius: 4px; display: grid; place-items: center; font-weight: 700; pointer-events: none; }
+  .days { display: flex; flex-wrap: wrap; gap: 4px; }
+  .days input { display: none; }
+  .days span { display: block; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .days input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
   .tile select { position: absolute; inset: 0; opacity: 0; cursor: pointer; height: 100%; }
   .tile:hover .slot, .tile:focus-within .slot { border-color: #4c8dff; }
   .n { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #c9d2de; }
@@ -55,7 +69,8 @@
   .tag { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 4px; background: #1c2a44; color: #9ec1ff; }
   .tag.omt { background: #3a2a12; color: #f5c27a; }
   .seg { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
-  .seg button { flex: 1; min-height: 36px; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 13px; font-weight: 600; }
+  .seg { flex-wrap: wrap; }
+  .seg button { flex: 1 0 auto; padding: 0 10px; min-height: 36px; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 13px; font-weight: 600; }
   .seg button[aria-pressed=true] { background: var(--accent); color: #fff; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #13161a; }
@@ -71,11 +86,12 @@
     <h1>DisplayCast</h1><span class="dim" id="name"></span><span class="pill"><span class="dot"></span><span id="live"></span></span>
   </div>
   <label class="check"><input type="checkbox" id="autostart" onchange="api('PUT', 'settings', { runAtStartup: this.checked })"> Run at Windows startup</label>
-  <div class="row"><button class="btn primary" onclick="api('POST', 'show')">Show all</button><button class="btn" onclick="api('POST', 'hide')">Hide all</button></div>
+  <div class="row"><button class="btn" onclick="api('POST', 'identify')" title="Show each display's name on it for 5 seconds">Identify</button><button class="btn primary" onclick="api('POST', 'show')">Show all</button><button class="btn" onclick="api('POST', 'hide')">Hide all</button></div>
 </div></header>
 <main><div id="screens"></div><aside id="side"></aside></main>
 <script>
-let S;
+let S, pending = false, drag = null, draft = [], draftName = '';
+const openSlots = new Set(), dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const layoutNames = { full: 'Full', '2up': '2-up', '2x2': '2×2', '3x3': '3×3', pip: 'PiP' };
 const tints = ['#1c2a3f', '#2a2140', '#13302a', '#3a2a1a', '#1f2e36', '#33202a', '#252a1a', '#1a2538', '#2e2433'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -84,34 +100,78 @@ const feedName = s => s.slice(4), proto = s => s.slice(0, 3);
 const tag = s => `<span class="tag ${proto(s)}">${proto(s).toUpperCase()}</span>`;
 const feedLabel = s => s ? `${proto(s).toUpperCase()} · ${feedName(s)}` : '— none —';
 const speaker = muted => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="${muted ? 'M22 9l-6 6M16 9l6 6' : 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'}"/></svg>`;
+const thumb = s => `url('/api/thumbnail?source=${encodeURIComponent(s)}')`;
 const bin = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
 
 async function api(method, path, body) {
   const r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  if (r.ok) { S = await r.json(); render(); if (method !== "GET") document.activeElement.blur(); }
+  if (!r.ok) { alert((await r.text()).replace(/^"|"$/g, '') || r.statusText); return false; }
+  S = await r.json(); render(); document.activeElement.blur();
+  return true;
 }
 const put = (id, patch) => api('PUT', 'screens/' + id, patch);
-function setSource(id, slot, value) {
-  const sources = [...S.screens.find(s => s.id === id).state.sources];
-  while (sources.length <= slot) sources.push(null);
-  sources[slot] = value || null;
-  put(id, { sources });
+/** Sets one slot's entry in a per-slot array of a screen: sources, fill or names. */
+function setSlot(id, key, slot, value) {
+  const list = [...S.screens.find(s => s.id === id).state[key]];
+  while (list.length <= slot) list.push(key === 'fill' ? false : null);
+  list[slot] = value;
+  put(id, { [key]: list });
+}
+const setSchedule = schedule => api('PUT', 'schedule', schedule.sort((a, b) => a.time.localeCompare(b.time)));
+function addSchedule(f) {
+  const days = [...f.querySelectorAll('[name=d]:checked')].map(c => +c.value);
+  setSchedule([...S.schedule, { time: f.time.value, preset: f.preset.value, days }]);
+}
+const dayText = d => !d?.length || d.length === 7 ? 'Every day' : d.join() === '1,2,3,4,5' ? 'Weekdays' : d.join() === '0,6' ? 'Weekends' : d.map(i => dayNames[i]).join(' ');
+async function importPresets(file) { try { await api('POST', 'presets', JSON.parse(await file.text())); } catch { alert('Not a DisplayCast presets file.'); } }
+async function saveSettings(f) {
+  const e = f.elements, body = { name: e.name.value, port: +e.port.value, discovery: e.discovery.checked };
+  if (e.password.value) body.password = e.password.value; else if (e.clear?.checked) body.password = null;
+  const moved = body.port !== S.settings.port;
+  if (await api('PUT', 'settings', body) && moved) setTimeout(() => location.port = body.port, 1500);
+}
+
+// Layout editor: drag on a 12×12 grid to draw slots (numbered in drawing order), tap a slot to remove it.
+const G = 12, snap = v => Math.min(G, Math.max(0, Math.round(v * G))) / G;
+const at = e => { const b = e.currentTarget.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+const box = ([x0, y0], [x1, y1]) => [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)].map(v => +v.toFixed(4));
+function drawBoard() {
+  const rects = drag?.end ? [...draft, box(drag.start, drag.end)] : draft;
+  document.getElementById('board').innerHTML = rects.map(([x, y, w, h], i) => `<div style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%">${i + 1}</div>`).join('');
+}
+function boardDown(e) { e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); drag = { raw: p, start: p.map(snap) }; }
+function boardMove(e) { if (drag) { drag.end = at(e).map(snap); drawBoard(); } }
+function boardUp() {
+  if (!drag) return;
+  const r = drag.end && box(drag.start, drag.end), [px, py] = drag.raw;
+  drag = null;
+  if (r?.[2] && r[3]) draft.push(r);
+  else { const i = draft.findLastIndex(([x, y, w, h]) => px >= x && px <= x + w && py >= y && py <= y + h); if (i >= 0) draft.splice(i, 1); }
+  drawBoard(); flush();
+}
+function editLayout(name) { draft = S.layouts[name].map(r => [...r]); draftName = name; render(); }
+async function saveLayout() {
+  const name = draftName.trim();
+  if (!name || !draft.length) return alert('Name the layout and draw at least one slot.');
+  if (await api('PUT', 'layouts/' + encodeURIComponent(name), draft)) { draft = []; draftName = ''; render(); }
 }
 function savePreset() {
   const name = document.getElementById('preset').value.trim();
   if (name) api('POST', 'presets/' + encodeURIComponent(name));
 }
 
-function screenCard({ id, width, height, primary, state: st }) {
+function screenCard({ id, width, height, primary, state: st, signal }) {
   const rects = S.layouts[st.layout];
   const tile = ([x, y, w, h], i) => {
-    const src = st.sources[i], off = src && !S.sources.includes(src);
+    const src = st.sources[i], off = src && !S.sources.includes(src), sig = src && signal?.[i];
     const tint = src && tints[[...src].reduce((a, c) => a + c.charCodeAt(0), 0) % tints.length];
+    const info = !sig ? '' : sig.live ? `${sig.width}×${sig.height}${sig.fps ? ' · ' + +sig.fps.toFixed(2) : ''}` : 'No signal';
     return `<div class="tile" style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%">
-      ${src ? `<div class="slot${off ? ' off' : ''}" style="background:${tint}"><span class="n"><b>${i + 1}</b>${i === st.audioSlot ? speaker(st.muted) : ''}</span>
-        <span class="row" style="gap:6px;min-width:0">${tag(src)}<span class="name">${esc(feedName(src))}${off ? ' (offline)' : ''}</span></span></div>`
+      ${src ? `<div class="slot${off ? ' off' : ''}" style="background:${thumb(src)} center / ${st.fill[i] ? 'cover' : 'contain'} no-repeat, ${tint}">
+        <span class="n"><b>${i + 1}</b>${i === st.audioSlot ? speaker(st.muted) : ''}<span class="sig${sig && !sig.live ? ' bad' : ''}">${info}</span></span>
+        <span class="row" style="gap:6px;min-width:0">${tag(src)}<span class="name">${esc(st.names[i] || feedName(src))}${off ? ' (offline)' : ''}</span></span></div>`
       : `<div class="slot empty">+ Slot ${i + 1}</div>`}
-      <select aria-label="Slot ${i + 1} feed" onchange="setSource('${id}', ${i}, this.value)">${options([...new Set(['', ...S.sources, src ?? ''])].map(s => [s, feedLabel(s)]), src ?? '')}</select></div>`;
+      <select aria-label="Slot ${i + 1} feed" onchange="setSlot('${id}', 'sources', ${i}, this.value || null)">${options([...new Set(['', ...S.sources, src ?? ''])].map(s => [s, feedLabel(s)]), src ?? '')}</select></div>`;
   };
   return `<section class="${st.visible ? 'live' : ''}">
     <div class="pad"><div class="row"><div class="grow"><h2>${esc(id)}</h2><div class="dim">${width}×${height}${primary ? ' · Primary' : ''}</div></div>
@@ -123,7 +183,12 @@ function screenCard({ id, width, height, primary, state: st }) {
       <input type="range" min="0" max="1" step="0.05" value="${st.volume}" aria-label="Volume" style="flex:1;min-width:0" oninput="this.nextElementSibling.textContent = Math.round(this.value * 100) + '%'" onchange="put('${id}', { volume: +this.value })">
       <span style="width:40px;text-align:right;color:var(--soft)">${Math.round(st.volume * 100)}%</span></div>
     <div class="two"><label class="field">Audio from<select onchange="put('${id}', { audioSlot: +this.value })">${options(rects.map((_, i) => [i, `Slot ${i + 1}${st.sources[i] ? ' · ' + feedName(st.sources[i]) : ''}`]), st.audioSlot)}</select></label>
-      <label class="field">Output device<select onchange="put('${id}', { audioDevice: this.value || null })">${options([['', 'Windows default'], ...S.audioDevices.map(d => [d.id, d.name])], st.audioDevice ?? '')}</select></label></div></div>
+      <label class="field">Output device<select onchange="put('${id}', { audioDevice: this.value || null })">${options([['', 'Windows default'], ...S.audioDevices.map(d => [d.id, d.name])], st.audioDevice ?? '')}</select></label></div>
+    <details${openSlots.has(id) ? ' open' : ''} ontoggle="openSlots[this.open ? 'add' : 'delete']('${id}')"><summary>Slot labels and scaling</summary>
+      ${rects.map((_, i) => `<div class="slotopt"><span class="dim">Slot ${i + 1}</span>
+        <input type="text" aria-label="Slot ${i + 1} label" placeholder="${esc(st.sources[i] ? feedName(st.sources[i]) : 'Label')}" value="${esc(st.names[i])}" onchange="setSlot('${id}', 'names', ${i}, this.value.trim() || null)">
+        <select aria-label="Slot ${i + 1} scaling" onchange="setSlot('${id}', 'fill', ${i}, this.value === '1')">${options([['0', 'Fit'], ['1', 'Fill']], st.fill[i] ? '1' : '0')}</select></div>`).join('')}
+    </details></div>
     <div class="foot"><label class="check"><input type="checkbox" ${st.labels ? 'checked' : ''} onchange="put('${id}', { labels: this.checked })"> Source labels</label>
       <label class="check"><input type="checkbox" ${st.showOnStartup ? 'checked' : ''} onchange="put('${id}', { showOnStartup: this.checked })"> Show on startup</label></div>
   </section>`;
@@ -135,25 +200,54 @@ function render() {
   document.getElementById('live').textContent = `${S.screens.filter(s => s.state.visible).length} of ${S.screens.length} displays live`;
   document.getElementById('screens').innerHTML = S.screens.map(screenCard).join('');
   const users = f => S.screens.filter(s => s.state.sources.slice(0, S.layouts[s.state.layout].length).includes(f)).map(s => s.id);
+  const custom = Object.keys(S.layouts).filter(l => !(l in layoutNames)), set = S.settings;
   const presets = S.presets.map(p => `<div class="item"><span class="grow name">${esc(p)}</span>
     <button class="btn primary" style="min-height:36px" data-p="${esc(p)}" onclick="api('POST', 'presets/' + encodeURIComponent(this.dataset.p) + '/apply')">Apply</button>
     <button class="btn icon" style="width:36px;height:36px;min-height:0;color:var(--dim)" aria-label="Delete preset ${esc(p)}" data-p="${esc(p)}" onclick="api('DELETE', 'presets/' + encodeURIComponent(this.dataset.p))">${bin}</button></div>`).join('');
-  const feeds = S.sources.map(f => { const u = users(f); return `<li><span class="dot"></span>${tag(f)}<span class="grow name">${esc(feedName(f))}</span>
+  const feeds = S.sources.map(f => { const u = users(f); return `<li><span class="thumb" style="background-image:${thumb(f)}"></span>${tag(f)}<span class="grow name">${esc(feedName(f))}</span>
     <span class="dim">${u.length > 1 ? `On ${u.length} displays` : u[0] ?? 'Unused'}</span></li>`; }).join('');
   document.getElementById('side').innerHTML = `<section class="pad"><div class="row"><h2>Presets</h2><span class="dim">Switch every display at once</span></div>
       ${presets || '<span class="dim">No presets saved yet.</span>'}
-      <div class="row"><input type="text" id="preset" aria-label="Preset name" placeholder="Name this setup…"><button class="btn" onclick="savePreset()">Save current</button></div></section>
+      <div class="row"><input type="text" id="preset" aria-label="Preset name" placeholder="Name this setup…"><button class="btn" onclick="savePreset()">Save current</button></div>
+      <div class="row"><a class="btn" href="/api/presets" download="displaycast-presets.json">Export</a>
+        <label class="btn">Import<input type="file" accept=".json,application/json" hidden onchange="importPresets(this.files[0])"></label>
+        <span class="dim">Presets and custom layouts</span></div></section>
+    <section class="pad"><div class="row"><h2>Schedule</h2><span class="dim">Recall presets automatically</span></div>
+      ${S.schedule.map((e, i) => `<div class="item"><b>${esc(e.time)}</b><span class="grow name">${esc(e.preset)}${S.presets.includes(e.preset) ? '' : ' (missing)'}</span><span class="dim">${dayText(e.days)}</span>
+        <button class="btn icon" style="width:36px;height:36px;min-height:0;color:var(--dim)" aria-label="Delete schedule entry" onclick="setSchedule(S.schedule.filter((_, j) => j !== ${i}))">${bin}</button></div>`).join('')}
+      ${S.presets.length ? `<form class="pad" style="padding:0;gap:10px" onsubmit="event.preventDefault(); addSchedule(this)">
+        <div class="two"><input type="time" name="time" aria-label="Time" required><select name="preset" aria-label="Preset">${options(S.presets.map(p => [p, p]))}</select></div>
+        <div class="row"><div class="days grow">${dayNames.map((d, i) => `<label><input type="checkbox" name="d" value="${i}"><span>${d}</span></label>`).join('')}</div><button class="btn">Add</button></div>
+        <span class="dim">No days selected means every day.</span></form>` : '<span class="dim">Save a preset to schedule it.</span>'}</section>
+    <section class="pad"><div class="row"><h2>Layouts</h2><span class="dim">Your own slot arrangements</span></div>
+      ${custom.map(l => `<div class="item"><span class="grow name">${esc(l)}</span><span class="dim">${S.layouts[l].length} slots</span>
+        <button class="btn" style="min-height:36px" data-l="${esc(l)}" onclick="editLayout(this.dataset.l)">Edit</button>
+        <button class="btn icon" style="width:36px;height:36px;min-height:0;color:var(--dim)" aria-label="Delete layout ${esc(l)}" data-l="${esc(l)}" onclick="api('DELETE', 'layouts/' + encodeURIComponent(this.dataset.l))">${bin}</button></div>`).join('')}
+      <div class="board" id="board" onpointerdown="boardDown(event)" onpointermove="boardMove(event)" onpointerup="boardUp()" onpointercancel="boardUp()"></div>
+      <span class="dim">Drag to draw slots in order; tap a slot to remove it.</span>
+      <div class="row"><input type="text" aria-label="Layout name" placeholder="Layout name…" value="${esc(draftName)}" oninput="draftName = this.value">
+        <button class="btn" onclick="saveLayout()">Save layout</button></div></section>
     <section class="pad" style="gap:4px"><div class="row" style="margin-bottom:6px"><h2>Remote Feeds</h2><span class="dim">Scanning network</span></div>
       <ul>${feeds || '<li class="dim">No NDI or OMT feeds found yet.</li>'}</ul></section>
     <section class="pad" style="gap:4px"><div class="row" style="margin-bottom:6px"><h2>Other DisplayCasts</h2><span class="dim">On this network</span></div>
       <ul>${S.peers.map(p => `<li><span class="dot"></span><span class="grow name">${esc(p.name)}</span><a class="btn" style="min-height:32px;display:grid;place-items:center;text-decoration:none" href="${esc(p.url)}">Open</a></li>`).join('') || '<li class="dim">None found yet.</li>'}</ul>
       <form class="row" style="margin-top:8px" onsubmit="event.preventDefault(); const a = this.addr.value.trim(); if (a) location.href = 'http://' + a.replace(/^https?:\/\//, '') + (/:\d+$/.test(a) ? '' : ':8080')">
-        <input type="text" name="addr" aria-label="Address" placeholder="Connect by IP, e.g. 192.168.1.20"><button class="btn">Go</button></form></section>`;
+        <input type="text" name="addr" aria-label="Address" placeholder="Connect by IP, e.g. 192.168.1.20"><button class="btn">Go</button></form></section>
+    <section><form class="pad" onsubmit="event.preventDefault(); saveSettings(this)"><div class="row"><h2>Settings</h2></div>
+      <div class="two"><label class="field">Name<input type="text" name="name" placeholder="${esc(S.name)}" value="${esc(set.name)}"></label>
+        <label class="field">Port<input type="number" name="port" min="1" max="65535" required value="${set.port}"></label></div>
+      <label class="field">Password<input type="password" name="password" autocomplete="new-password" placeholder="${set.password ? 'Set — leave blank to keep it' : 'None'}"></label>
+      ${set.password ? '<label class="check"><input type="checkbox" name="clear"> Remove the password</label>' : ''}
+      <label class="check"><input type="checkbox" name="discovery" ${set.discovery ? 'checked' : ''}> Discoverable on the local network</label>
+      <div class="row"><span class="dim grow">A new port or password takes effect straight away.</span><button class="btn primary">Save</button></div></form></section>`;
+  drawBoard();
 }
 
-api('GET', 'state');
-// Pick up new sources and displays, but never redraw under a control that is being used.
-setInterval(() => document.activeElement === document.body && api('GET', 'state'), 5000);
+// The server pushes the state on every change; never redraw under a control that is in use, catch up once it is let go.
+const idle = () => document.activeElement === document.body && !drag;
+const flush = () => pending && idle() && (pending = false, render());
+new EventSource('/api/events').onmessage = e => { S = JSON.parse(e.data); idle() ? render() : pending = true; };
+document.addEventListener('focusout', () => setTimeout(flush));
 </script>
 </body>
 </html>

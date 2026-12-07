@@ -6,7 +6,7 @@ using System.Text;
 
 namespace DisplayCast;
 
-/// <summary>Finds other DisplayCast instances on the LAN: each one multicasts "DisplayCast1|id|port|name" every few seconds on every interface.</summary>
+/// <summary>Finds other DisplayCast instances on the LAN (while <c>discovery</c> is on): each one multicasts "DisplayCast1|id|port|name" every few seconds on every interface.</summary>
 static class Discovery
 {
     static readonly IPEndPoint Group = new(IPAddress.Parse("239.255.68.67"), 5368);
@@ -15,12 +15,11 @@ static class Discovery
 
     public static string Name => App.Config.Name ?? Environment.MachineName;
 
-    public static List<object> Peers() =>
+    public static List<object> Peers() => !App.Config.Discovery ? [] :
         [.. peers.Values.Where(p => DateTime.UtcNow - p.Seen < TimeSpan.FromSeconds(15)).OrderBy(p => p.Name).Select(p => new { p.Name, p.Url })];
 
     public static void Start()
     {
-        if (!App.Config.Discovery) return;
         var rx = new UdpClient();
         rx.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
         rx.Client.Bind(new IPEndPoint(IPAddress.Any, Group.Port));
@@ -35,8 +34,9 @@ static class Discovery
         });
         Task.Run(async () =>
         {
-            while (true)
+            for (; ; await Task.Delay(5000))
             {
+                if (!App.Config.Discovery) continue; // can be turned on and off at run time
                 var beacon = Encoding.UTF8.GetBytes($"DisplayCast1|{Self}|{App.Config.Port}|{Name}");
                 foreach (var ip in Addresses())
                     try
@@ -47,7 +47,6 @@ static class Discovery
                         await tx.SendAsync(beacon, Group);
                     }
                     catch (SocketException) { } // interface went away
-                await Task.Delay(5000);
             }
         });
     }
