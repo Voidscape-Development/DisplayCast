@@ -53,6 +53,7 @@ static unsafe class Ndi
     [DllImport(Lib)] static extern void NDIlib_recv_free_audio_v3(nint recv, Audio* audio);
 
     static nint finder;
+    static readonly object gate = new();
 
     public static void Init()
     {
@@ -61,11 +62,16 @@ static unsafe class Ndi
         finder = NDIlib_find_create_v2(&settings);
     }
 
-    public static List<string> List()
+    public static List<string> List() => [.. Current().Select(s => s.Name)];
+
+    static List<(string Name, string? Url)> Current()
     {
-        uint count;
-        var sources = NDIlib_find_get_current_sources(finder, &count);
-        return [.. Enumerable.Range(0, (int)count).Select(i => Marshal.PtrToStringUTF8(sources[i].Name)!)];
+        lock (gate) // the returned array is only valid until the finder's next call
+        {
+            uint count;
+            var s = NDIlib_find_get_current_sources(finder, &count);
+            return [.. Enumerable.Range(0, (int)count).Select(i => (Marshal.PtrToStringUTF8(s[i].Name)!, Marshal.PtrToStringUTF8(s[i].Url)))];
+        }
     }
 
     public sealed class Receiver : IReceiver
@@ -74,11 +80,15 @@ static unsafe class Ndi
 
         public Receiver(string name, bool low)
         {
-            var utf8 = Marshal.StringToCoTaskMemUTF8(name);
+            // A name alone makes NDI run its own discovery before connecting; our finder has been running since startup,
+            // so wait briefly for it to resolve the source and connect straight to its address.
+            string? url;
+            for (var end = Environment.TickCount64 + 5000; (url = Current().Find(s => s.Name == name).Url) == null && Environment.TickCount64 < end;) Thread.Sleep(50);
+            var source = new Source { Name = Marshal.StringToCoTaskMemUTF8(name), Url = Marshal.StringToCoTaskMemUTF8(url) };
             // ColorFormat 0 = BGRX/BGRA, Bandwidth 0 = lowest, 100 = highest
-            var settings = new RecvCreate { Source = { Name = utf8 }, Bandwidth = low ? 0 : 100 };
+            var settings = new RecvCreate { Source = source, Bandwidth = low ? 0 : 100 };
             recv = NDIlib_recv_create_v3(&settings);
-            Marshal.FreeCoTaskMem(utf8);
+            Marshal.FreeCoTaskMem(source.Name); Marshal.FreeCoTaskMem(source.Url);
         }
 
         public void Receive(VideoHandler video, AudioHandler? audio)

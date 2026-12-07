@@ -29,10 +29,10 @@
   label.field { display: grid; gap: 4px; font-size: 12px; color: var(--dim); }
   main { max-width: 1320px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
   #screens { flex: 999 1 640px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 20px; }
-  aside { flex: 1 1 300px; min-width: 0; display: grid; gap: 20px; }
+  aside { flex: 1 1 300px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
   section.live { border-color: #2f6b55; }
-  .pad { padding: 16px 18px; display: grid; gap: 14px; }
+  .pad { padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .foot { padding: 8px 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0 20px; }
   .switch { width: 48px; height: 28px; padding: 3px; border: 0; border-radius: 999px; background: var(--edge); display: flex; }
   .switch::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
@@ -43,6 +43,7 @@
   .tile { position: absolute; padding: 3px; container-type: size; }
   @container (max-height: 60px) { .tile .n { display: none; } }
   li .dim { white-space: nowrap; }
+  li .name { white-space: normal; overflow-wrap: anywhere; }
   .slot { height: 100%; border: 1px solid #2e3540; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; font-size: 12px; }
   .slot.empty { border-style: dashed; border-color: #3a404a; background: #111317; color: var(--dim); align-items: center; justify-content: center; }
   .slot.off { opacity: .6; }

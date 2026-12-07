@@ -10,6 +10,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
     <DefaultItemExcludes>$(DefaultItemExcludes);external/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
@@ -17,6 +18,7 @@
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.6.2" />
     <EmbeddedResource Include="wwwroot/index.html" LogicalName="index.html" />
+    <EmbeddedResource Include="icon.ico" LogicalName="icon.ico" />
     <ProjectReference Include="external/libomtnet/libomtnet.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
 
