@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DisplayCast</title>
+<style>
+  :root { color-scheme: dark; --bg: #14161a; --card: #1e2127; --line: #2f343d; --text: #e6e8eb; --dim: #9aa1ac; --accent: #3b82f6; --on: #22c55e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  header { margin-bottom: 20px; }
+  h1 { font-size: 20px; margin: 0 auto 0 0; }
+  h2 { font-size: 15px; margin: 0 auto 0 0; }
+  h2 small, label, .dim { color: var(--dim); font-weight: normal; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; align-content: start; }
+  section.live { border-color: var(--on); }
+  .field { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 8px; }
+  select, input[type=text], button { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-width: 0; }
+  select, input[type=text] { width: 100%; }
+  button { cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  label.check { display: flex; align-items: center; gap: 6px; color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>DisplayCast</h1>
+  <label class="check"><input type="checkbox" id="autostart" onchange="api('PUT', 'settings', { runAtStartup: this.checked })"> Run at Windows startup</label>
+  <button onclick="api('POST', 'show')">Show all</button>
+  <button onclick="api('POST', 'hide')">Hide all</button>
+</header>
+<main id="main"></main>
+<script>
+let S;
+const layoutNames = { full: 'Fullscreen', '2up': '2-up', '2x2': '2 × 2', '3x3': '3 × 3', pip: 'Picture-in-picture' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const options = (items, selected) => items.map(([value, text]) => `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(text)}</option>`).join('');
+
+async function api(method, path, body) {
+  const r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (r.ok) { S = await r.json(); render(); if (method !== "GET") document.activeElement.blur(); }
+}
+const put = (id, patch) => api('PUT', 'screens/' + id, patch);
+function setSource(id, slot, value) {
+  const sources = [...S.screens.find(s => s.id === id).state.sources];
+  while (sources.length <= slot) sources.push(null);
+  sources[slot] = value || null;
+  put(id, { sources });
+}
+function savePreset() {
+  const name = document.getElementById('preset').value.trim();
+  if (name) api('POST', 'presets/' + encodeURIComponent(name));
+}
+
+function screenCard({ id, width, height, primary, state: st }) {
+  const slots = [...Array(S.layouts[st.layout]).keys()];
+  const sourceSelect = i => {
+    const current = st.sources[i] ?? '';
+    const list = [...new Set(['', ...S.sources, current])];
+    return `<div class="field"><label>Slot ${i + 1}</label><select onchange="setSource('${id}', ${i}, this.value)">${options(list.map(s => [s, s || '— none —']), current)}</select></div>`;
+  };
+  return `<section class="${st.visible ? 'live' : ''}">
+    <div class="row"><h2>${esc(id)} <small>${width}×${height}${primary ? ' · primary' : ''}</small></h2>
+      <button class="${st.visible ? '' : 'primary'}" onclick="api('POST', 'screens/${id}/${st.visible ? 'hide' : 'show'}')">${st.visible ? 'Hide' : 'Show'}</button></div>
+    <div class="field"><label>Layout</label><select onchange="put('${id}', { layout: this.value })">${options(Object.keys(S.layouts).map(l => [l, layoutNames[l] ?? l]), st.layout)}</select></div>
+    ${slots.map(sourceSelect).join('')}
+    <div class="field"><label>Audio from</label><select onchange="put('${id}', { audioSlot: +this.value })">${options(slots.map(i => [i, 'Slot ' + (i + 1)]), st.audioSlot)}</select></div>
+    <div class="field"><label>Output</label><select onchange="put('${id}', { audioDevice: this.value || null })">${options([['', 'Windows default'], ...S.audioDevices.map(d => [d.id, d.name])], st.audioDevice ?? '')}</select></div>
+    <div class="row"><label class="check"><input type="checkbox" ${st.muted ? 'checked' : ''} onchange="put('${id}', { muted: this.checked })"> Mute</label>
+      <input type="range" min="0" max="1" step="0.05" value="${st.volume}" onchange="put('${id}', { volume: +this.value })"></div>
+    <div class="row"><label class="check"><input type="checkbox" ${st.labels ? 'checked' : ''} onchange="put('${id}', { labels: this.checked })"> Source labels</label>
+      <label class="check"><input type="checkbox" ${st.showOnStartup ? 'checked' : ''} onchange="put('${id}', { showOnStartup: this.checked })"> Show on startup</label></div>
+  </section>`;
+}
+
+function render() {
+  document.getElementById('autostart').checked = S.runAtStartup;
+  const presets = S.presets.map(p => `<div class="row"><span style="margin-right:auto">${esc(p)}</span>
+    <button class="primary" data-p="${esc(p)}" onclick="api('POST', 'presets/' + encodeURIComponent(this.dataset.p) + '/apply')">Apply</button>
+    <button data-p="${esc(p)}" onclick="api('DELETE', 'presets/' + encodeURIComponent(this.dataset.p))">Delete</button></div>`).join('');
+  document.getElementById('main').innerHTML = S.screens.map(screenCard).join('') + `<section><h2>Presets</h2>
+    ${presets || '<span class="dim">No presets saved yet.</span>'}
+    <div class="row"><input type="text" id="preset" placeholder="Preset name" style="flex:1"><button onclick="savePreset()">Save current</button></div></section>`;
+}
+
+api('GET', 'state');
+// Pick up new sources and displays, but never redraw under a control that is being used.
+setInterval(() => document.activeElement === document.body && api('GET', 'state'), 5000);
+</script>
+</body>
+</html>
