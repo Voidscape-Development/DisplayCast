@@ -1,0 +1,38 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet publish -c Release -o publish
+      - name: Package
+        run: |
+          if (!(Test-Path publish/libvmx.dll)) { throw "libvmx.dll was not published" }
+          Compress-Archive publish/* DisplayCast-nightly-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DisplayCast-win-x64
+          path: publish
+      - name: Publish nightly release
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly DisplayCast-nightly-win-x64.zip --prerelease --target "$GITHUB_SHA" \
+            --title "Nightly build" --notes "Built from $GITHUB_SHA. Requires the .NET 8 Desktop and ASP.NET Core runtimes and the NDI runtime."

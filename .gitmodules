@@ -1,0 +1,6 @@
+[submodule "external/libomtnet"]
+	path = external/libomtnet
+	url = https://github.com/openmediatransport/libomtnet
+[submodule "external/libvmx"]
+	path = external/libvmx
+	url = https://github.com/openmediatransport/libvmx

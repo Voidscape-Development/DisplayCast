@@ -14,13 +14,22 @@ background as a tray application; each display has its own independent window th
 
 - Windows 10/11 x64 and the [.NET 8 Desktop + ASP.NET Core runtimes](https://dotnet.microsoft.com/download/dotnet/8.0)
 - The [NDI runtime](https://ndi.video/tools/) (installed with NDI Tools)
-- `libomt.dll` and `libvmx.dll` from the [libomtnet releases](https://github.com/openmediatransport/libomtnet/releases), copied next to `DisplayCast.exe`
 
-DisplayCast shows an error and exits if either NDI or OMT is missing.
+OMT needs nothing installed: it is built from source with the application. DisplayCast shows an error and exits if the
+NDI runtime is missing.
 
 ## Build and run
 
+Every push to `main` publishes a ready-to-run zip as the rolling
+[nightly release](https://github.com/Voidscape-Development/DisplayCast/releases/tag/nightly).
+
+To build locally you need the .NET 8 SDK and `clang++` on the PATH (LLVM, or Visual Studio's "C++ Clang tools"). OMT
+([libomtnet](https://github.com/openmediatransport/libomtnet)) and its codec ([libvmx](https://github.com/openmediatransport/libvmx))
+are git submodules and are compiled by the build:
+
 ```
+git clone --recurse-submodules https://github.com/Voidscape-Development/DisplayCast
+cd DisplayCast
 dotnet publish -c Release -o publish
 publish\DisplayCast.exe
 ```

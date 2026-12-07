@@ -1,5 +1,6 @@
 #pragma warning disable CS0649 // interop structs are filled by native code
 using System.Runtime.InteropServices;
+using libomtnet;
 
 namespace DisplayCast;
 
@@ -22,8 +23,8 @@ public static class Sources
             name == Ndi.Lib && dir != null && NativeLibrary.TryLoad(Path.Combine(dir, name + ".dll"), out var h) ? h : 0);
         try { Ndi.Init(); }
         catch (DllNotFoundException) { throw new Exception("NDI runtime not found. Install it from https://ndi.video/tools/ and restart."); }
-        try { Omt.List(); }
-        catch (DllNotFoundException) { throw new Exception("libomt.dll / libvmx.dll not found. Copy them next to DisplayCast.exe from https://github.com/openmediatransport/libomtnet/releases"); }
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "libvmx.dll"))) throw new Exception("libvmx.dll (OMT codec) is missing from the application folder.");
+        Omt.List(); // starts OMT discovery
     }
 
     public static IEnumerable<string> List() => Ndi.List().Select(n => "ndi:" + n).Concat(Omt.List().Select(n => "omt:" + n)).Order();
@@ -94,43 +95,24 @@ static unsafe class Ndi
     }
 }
 
-static unsafe class Omt
+static class Omt
 {
-    const string Lib = "libomt";
-    const int VideoType = 2, AudioType = 4, FormatBgra = 2, FlagPreview = 1;
-
-    struct Frame
-    {
-        public int Type; public long Timestamp; public int Codec, Width, Height, Stride, Flags, RateN, RateD; public float Aspect;
-        public int ColorSpace, SampleRate, Channels, Samples; public nint Data; public int DataLength;
-        public nint Compressed; public int CompressedLength; public nint Metadata; public int MetadataLength;
-    }
-
-    [DllImport(Lib)] static extern nint* omt_discovery_getaddresses(int* count);
-    [DllImport(Lib)] static extern nint omt_receive_create([MarshalAs(UnmanagedType.LPUTF8Str)] string address, int frameTypes, int format, int flags);
-    [DllImport(Lib)] static extern void omt_receive_destroy(nint instance);
-    [DllImport(Lib)] static extern Frame* omt_receive(nint instance, int frameTypes, int timeoutMs);
-
-    public static List<string> List()
-    {
-        int count;
-        var names = omt_discovery_getaddresses(&count);
-        return [.. Enumerable.Range(0, count).Select(i => Marshal.PtrToStringUTF8(names[i])!)];
-    }
+    public static string[] List() => OMTDiscovery.GetInstance().GetAddresses();
 
     public sealed class Receiver(string name, bool low, bool withAudio) : IReceiver
     {
-        readonly int types = withAudio ? VideoType | AudioType : VideoType;
-        readonly nint recv = omt_receive_create(name, withAudio ? VideoType | AudioType : VideoType, FormatBgra, low ? FlagPreview : 0);
+        readonly OMTFrameType types = withAudio ? OMTFrameType.Video | OMTFrameType.Audio : OMTFrameType.Video;
+        readonly OMTReceive recv = new(name, withAudio ? OMTFrameType.Video | OMTFrameType.Audio : OMTFrameType.Video,
+            OMTPreferredVideoFormat.BGRA, low ? OMTReceiveFlags.Preview : OMTReceiveFlags.None);
+        OMTMediaFrame f;
 
         public void Receive(VideoHandler video, AudioHandler? audio)
         {
-            var f = omt_receive(recv, types, 500);
-            if (f == null) return;
-            if (f->Type == VideoType) video(f->Data, f->Width, f->Height, f->Stride);
-            else if (f->Type == AudioType) audio?.Invoke(f->Data, f->SampleRate, f->Channels, f->Samples, f->Samples * 4);
+            if (!recv.Receive(types, 500, ref f)) return;
+            if (f.Type == OMTFrameType.Video) video(f.Data, f.Width, f.Height, f.Stride);
+            else if (f.Type == OMTFrameType.Audio) audio?.Invoke(f.Data, f.SampleRate, f.Channels, f.SamplesPerChannel, f.SamplesPerChannel * 4);
         }
 
-        public void Dispose() => omt_receive_destroy(recv);
+        public void Dispose() => recv.Dispose();
     }
 }
