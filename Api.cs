@@ -25,6 +25,7 @@ static class Api
         });
 
         app.MapGet("/", () => Results.Stream(Assembly.GetExecutingAssembly().GetManifestResourceStream("index.html")!, "text/html"));
+        app.MapGet("/favicon.ico", () => Results.Stream(Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico")!, "image/x-icon"));
         app.MapGet("/api/state", () => Do(() => { }));
 
         app.MapPut("/api/screens/{id}", (string id, JsonObject patch) => OnScreen(id, st =>

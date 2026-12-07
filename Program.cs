@@ -25,7 +25,7 @@ static class App
     public static readonly Config Config = Config.Load();
     static readonly Dictionary<string, ScreenWindow> windows = [];
     static readonly Control ui = new();
-    static readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "DisplayCast" };
+    static readonly NotifyIcon tray = new() { Icon = new(typeof(App).Assembly.GetManifestResourceStream("icon.ico")!, SystemInformation.SmallIconSize), Text = "DisplayCast" };
 
     public static bool RunAtStartup
     {
