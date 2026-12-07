@@ -17,7 +17,7 @@ jobs:
           submodules: true
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - run: dotnet publish -c Release -o publish
       - uses: actions/setup-node@v4
         with:
@@ -45,4 +45,4 @@ jobs:
         run: |
           gh release delete nightly --cleanup-tag --yes || true
           gh release create nightly DisplayCast-nightly-win-x64.zip streamdeck/dist/com.voidscape.displaycast.streamDeckPlugin --prerelease --target "$GITHUB_SHA" \
-            --title "Nightly build" --notes "Built from $GITHUB_SHA. Requires the .NET 8 Desktop and ASP.NET Core runtimes and the NDI runtime."
+            --title "Nightly build" --notes "Built from $GITHUB_SHA. Requires the .NET 10 Desktop and ASP.NET Core runtimes and the NDI runtime."

@@ -203,7 +203,7 @@ sealed unsafe class AudioOut : IDisposable
     {
         var channels = buffer.WaveFormat.Channels;
         if (bytes.Length != samples * channels * 4) bytes = new byte[samples * channels * 4];
-        var interleaved = MemoryMarshal.Cast<byte, float>(bytes);
+        var interleaved = MemoryMarshal.Cast<byte, float>(bytes.AsSpan());
         for (var c = 0; c < channels; c++)
         {
             var plane = new ReadOnlySpan<float>((void*)(data + c * planeStride), samples);

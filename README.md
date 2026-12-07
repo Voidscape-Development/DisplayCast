@@ -12,7 +12,7 @@ background as a tray application; each display has its own independent window th
 
 ## Requirements
 
-- Windows 10/11 x64 and the [.NET 8 Desktop + ASP.NET Core runtimes](https://dotnet.microsoft.com/download/dotnet/8.0)
+- Windows 10/11 x64 and the [.NET 10 Desktop + ASP.NET Core runtimes](https://dotnet.microsoft.com/download/dotnet/10.0)
 - The [NDI runtime](https://ndi.video/tools/) (installed with NDI Tools)
 
 OMT needs nothing installed: it is built from source with the application. DisplayCast shows an error and exits if the
@@ -23,7 +23,7 @@ NDI runtime is missing.
 Every push to `main` publishes a ready-to-run zip as the rolling
 [nightly release](https://github.com/Voidscape-Development/DisplayCast/releases/tag/nightly).
 
-To build locally you need the .NET 8 SDK and `clang++` on the PATH (LLVM, or Visual Studio's "C++ Clang tools"). OMT
+To build locally you need the .NET 10 SDK and `clang++` on the PATH (LLVM, or Visual Studio's "C++ Clang tools"). OMT
 ([libomtnet](https://github.com/openmediatransport/libomtnet)) and its codec ([libvmx](https://github.com/openmediatransport/libvmx))
 are git submodules and are compiled by the build:
 
