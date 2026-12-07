@@ -24,6 +24,8 @@ public class Config
 
     public int Port { get; set; } = 8080;
     public string? Password { get; set; }
+    public string? Name { get; set; }
+    public bool Discovery { get; set; } = true;
     public Dictionary<string, ScreenState> Screens { get; set; } = [];
     public Dictionary<string, Dictionary<string, ScreenState>> Presets { get; set; } = [];
 
