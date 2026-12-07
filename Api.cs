@@ -76,6 +76,8 @@ static class Api
             layouts = Layouts.All.ToDictionary(l => l.Key, l => l.Value.Select(r => new[] { r.X, r.Y, r.Width, r.Height })),
             presets = App.Config.Presets.Keys.ToList(),
             runAtStartup = App.RunAtStartup,
+            name = Discovery.Name,
+            peers = Discovery.Peers(),
         };
     }));
 }

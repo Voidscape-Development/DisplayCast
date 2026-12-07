@@ -35,7 +35,8 @@ publish\DisplayCast.exe
 ```
 
 Open `http://<pc-address>:8080` from any device on the network (allow it through Windows Firewall on first run), or use
-*Open web interface* in the tray menu.
+*Open web interface* in the tray menu. Each web interface lists the other DisplayCasts it finds on the local network under *Other DisplayCasts*,
+so you only need one address to reach them all; you can still connect to any instance by IP from there.
 
 ## Configuration
 
@@ -45,11 +46,13 @@ Settings live in `%AppData%\DisplayCast\config.json`. Edit while the app is clos
 |------------|---------|------------------------------------------------------------------------------------------|
 | `port`     | `8080`  | Port of the web interface and API                                                        |
 | `password` | `null`  | When set, the web interface and API require HTTP Basic auth (any user name, this password) |
+| `name`      | `null`  | Name shown to other DisplayCasts; defaults to the PC name                                 |
+| `discovery` | `true`  | Announce this instance on the LAN and list the others (UDP multicast `239.255.68.67:5368`) |
 
 ## REST API
 
 JSON over HTTP. Every call returns the full state: `screens`, `sources`, `audioDevices`, `layouts` (name → slot rects `[x, y, w, h]` as 0–1 fractions),
-`presets` and `runAtStartup`. Screen ids are Windows display names such as `DISPLAY1`.
+`presets`, `runAtStartup`, `name` and `peers` (other instances found on the network, `{name, url}`). Screen ids are Windows display names such as `DISPLAY1`.
 
 | Method   | Path                         | Action                                           |
 |----------|------------------------------|--------------------------------------------------|

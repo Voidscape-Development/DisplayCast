@@ -44,6 +44,7 @@ static class App
         Apply();
         SystemEvents.DisplaySettingsChanged += (_, _) => ui.BeginInvoke(Apply);
         Api.Start();
+        Discovery.Start();
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open web interface", null, (_, _) => Process.Start(new ProcessStartInfo($"http://localhost:{Config.Port}") { UseShellExecute = true }));

@@ -67,7 +67,7 @@
 <header><div class="wrap">
   <div class="row grow">
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4c8dff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 10.5a5 5 0 0 1 10 0M9.5 10.5a2.5 2.5 0 0 1 5 0"/></svg>
-    <h1>DisplayCast</h1><span class="pill"><span class="dot"></span><span id="live"></span></span>
+    <h1>DisplayCast</h1><span class="dim" id="name"></span><span class="pill"><span class="dot"></span><span id="live"></span></span>
   </div>
   <label class="check"><input type="checkbox" id="autostart" onchange="api('PUT', 'settings', { runAtStartup: this.checked })"> Run at Windows startup</label>
   <div class="row"><button class="btn primary" onclick="api('POST', 'show')">Show all</button><button class="btn" onclick="api('POST', 'hide')">Hide all</button></div>
@@ -130,6 +130,7 @@ function screenCard({ id, width, height, primary, state: st }) {
 
 function render() {
   document.getElementById('autostart').checked = S.runAtStartup;
+  document.getElementById('name').textContent = S.name;
   document.getElementById('live').textContent = `${S.screens.filter(s => s.state.visible).length} of ${S.screens.length} displays live`;
   document.getElementById('screens').innerHTML = S.screens.map(screenCard).join('');
   const users = f => S.screens.filter(s => s.state.sources.slice(0, S.layouts[s.state.layout].length).includes(f)).map(s => s.id);
@@ -142,7 +143,11 @@ function render() {
       ${presets || '<span class="dim">No presets saved yet.</span>'}
       <div class="row"><input type="text" id="preset" aria-label="Preset name" placeholder="Name this setup…"><button class="btn" onclick="savePreset()">Save current</button></div></section>
     <section class="pad" style="gap:4px"><div class="row" style="margin-bottom:6px"><h2>Remote Feeds</h2><span class="dim">Scanning network</span></div>
-      <ul>${feeds || '<li class="dim">No NDI or OMT feeds found yet.</li>'}</ul></section>`;
+      <ul>${feeds || '<li class="dim">No NDI or OMT feeds found yet.</li>'}</ul></section>
+    <section class="pad" style="gap:4px"><div class="row" style="margin-bottom:6px"><h2>Other DisplayCasts</h2><span class="dim">On this network</span></div>
+      <ul>${S.peers.map(p => `<li><span class="dot"></span><span class="grow name">${esc(p.name)}</span><a class="btn" style="min-height:32px;display:grid;place-items:center;text-decoration:none" href="${esc(p.url)}">Open</a></li>`).join('') || '<li class="dim">None found yet.</li>'}</ul>
+      <form class="row" style="margin-top:8px" onsubmit="event.preventDefault(); const a = this.addr.value.trim(); if (a) location.href = 'http://' + a.replace(/^https?:\/\//, '') + (/:\d+$/.test(a) ? '' : ':8080')">
+        <input type="text" name="addr" aria-label="Address" placeholder="Connect by IP, e.g. 192.168.1.20"><button class="btn">Go</button></form></section>`;
 }
 
 api('GET', 'state');
