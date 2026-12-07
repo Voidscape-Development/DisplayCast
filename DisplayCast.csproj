@@ -26,7 +26,7 @@
       <VmxDll>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)libvmx.dll</VmxDll>
     </PropertyGroup>
     <Exec Condition="!Exists('$(VmxDll)')" WorkingDirectory="external/libvmx"
-          Command="clang++ -O3 -std=c++17 -fdeclspec -mlzcnt -mavx2 -mbmi -shared -Wl,/DEF:exports.def src/vmxcodec_x86.cpp src/vmxcodec_avx2.cpp src/vmxcodec.cpp -o &quot;$(VmxDll)&quot;" />
+          Command="clang++ -O3 -std=c++17 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -fdeclspec -mlzcnt -mavx2 -mbmi -shared -Wl,/DEF:exports.def src/vmxcodec_x86.cpp src/vmxcodec_avx2.cpp src/vmxcodec.cpp -o &quot;$(VmxDll)&quot;" />
     <ItemGroup>
       <None Include="$(VmxDll)" Link="libvmx.dll" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
