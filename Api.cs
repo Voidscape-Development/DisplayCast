@@ -73,7 +73,7 @@ static class Api
             screens = Screen.AllScreens.Select(s => new { id = App.Id(s), s.Bounds.Width, s.Bounds.Height, s.Primary, state = App.State(App.Id(s)) }).ToList(),
             sources = Sources.List().ToList(),
             audioDevices = AudioOut.Devices(),
-            layouts = Layouts.All.ToDictionary(l => l.Key, l => l.Value.Length),
+            layouts = Layouts.All.ToDictionary(l => l.Key, l => l.Value.Select(r => new[] { r.X, r.Y, r.Width, r.Height })),
             presets = App.Config.Presets.Keys.ToList(),
             runAtStartup = App.RunAtStartup,
         };

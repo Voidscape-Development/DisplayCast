@@ -48,7 +48,7 @@ Settings live in `%AppData%\DisplayCast\config.json`. Edit while the app is clos
 
 ## REST API
 
-JSON over HTTP. Every call returns the full state: `screens`, `sources`, `audioDevices`, `layouts` (name → slot count),
+JSON over HTTP. Every call returns the full state: `screens`, `sources`, `audioDevices`, `layouts` (name → slot rects `[x, y, w, h]` as 0–1 fractions),
 `presets` and `runAtStartup`. Screen ids are Windows display names such as `DISPLAY1`.
 
 | Method   | Path                         | Action                                           |
