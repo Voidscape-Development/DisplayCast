@@ -54,7 +54,7 @@ static class App
         menu.Items.Add("Hide all", null, (_, _) => SetAll(false));
         var auto = new ToolStripMenuItem("Run at Windows startup", null, (_, _) => RunAtStartup = !RunAtStartup);
         menu.Items.Add(auto);
-        menu.Items.Add("Exit", null, (_, _) => { tray.Visible = false; Environment.Exit(0); });
+        menu.Items.Add("Exit", null, (_, _) => { tray.Visible = false; Process.GetCurrentProcess().Kill(); }); // Environment.Exit hangs: the web host's ProcessExit handler waits for a dispose that never comes
         menu.Opening += (_, _) => auto.Checked = RunAtStartup;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
