@@ -24,6 +24,7 @@ sealed class ScreenWindow : Form
     volatile ScreenState state = new();
     volatile string identity = "";
     long identifyUntil;
+    Rectangle want;
 
     public ScreenWindow()
     {
@@ -39,6 +40,15 @@ sealed class ScreenWindow : Form
     protected override void OnMouseEnter(EventArgs e) => Cursor.Hide();
     protected override void OnMouseLeave(EventArgs e) => Cursor.Show();
     protected override void OnResize(EventArgs e) { lock (gate) target?.Resize(new SizeI(Width, Height)); }
+    // Per-monitor DPI: moving a hidden window to a display with another scale makes WinForms rescale it on Show, shrinking it into a corner. Keep our bounds.
+    protected override void OnDpiChanged(DpiChangedEventArgs e) { e.Cancel = true; if (!want.IsEmpty) Bounds = want; }
+
+    void Place(Rectangle bounds)
+    {
+        Bounds = want = bounds;
+        Show();
+        if (Bounds != want) Bounds = want; // Show can apply a pending DPI change
+    }
 
     static IDWriteTextFormat CreateFont(float size)
     {
@@ -75,7 +85,7 @@ sealed class ScreenWindow : Form
             if (source != null) next[i] = new Slot(this, source, key.Item2, key.Item3);
         }
         slots = next;
-        if (st.Visible || Identifying) { Bounds = screen.Bounds; Show(); } else Hide();
+        if (st.Visible || Identifying) Place(screen.Bounds); else Hide();
         dirty.Set();
     }
 
@@ -86,7 +96,7 @@ sealed class ScreenWindow : Form
     {
         identity = text;
         Interlocked.Exchange(ref identifyUntil, Environment.TickCount64 + 5000);
-        Bounds = screen.Bounds; Show();
+        Place(screen.Bounds);
         dirty.Set();
     }
 
