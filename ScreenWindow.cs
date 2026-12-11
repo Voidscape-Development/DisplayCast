@@ -35,6 +35,7 @@ sealed class ScreenWindow : Form
     }
 
     protected override bool ShowWithoutActivation => true;
+    protected override void OnFormClosing(FormClosingEventArgs e) => App.Exit(); // taskbar "Close window" / Alt+F4 quits the app, not just this display
     protected override void OnPaint(PaintEventArgs e) => dirty.Set();
     protected override void OnMouseEnter(EventArgs e) => Cursor.Hide();
     protected override void OnMouseLeave(EventArgs e) => Cursor.Show();

@@ -54,7 +54,7 @@ static class App
         menu.Items.Add("Hide all", null, (_, _) => SetAll(false));
         var auto = new ToolStripMenuItem("Run at Windows startup", null, (_, _) => RunAtStartup = !RunAtStartup);
         menu.Items.Add(auto);
-        menu.Items.Add("Exit", null, (_, _) => { tray.Visible = false; Environment.Exit(0); });
+        menu.Items.Add("Exit", null, (_, _) => Exit());
         menu.Opening += (_, _) => auto.Checked = RunAtStartup;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -70,6 +70,9 @@ static class App
         };
         clock.Start();
     }
+
+    /// <summary>Quits the whole process: receivers, web API and discovery run on background threads with no other owner.</summary>
+    public static void Exit() { tray.Visible = false; Environment.Exit(0); }
 
     public static T Invoke<T>(Func<T> f) => ui.Invoke(f);
     public static string Id(Screen s) => s.DeviceName.TrimStart('\\', '.');
