@@ -47,7 +47,7 @@ static class App
         Api.Start();
         Discovery.Start();
 
-        var menu = new ContextMenuStrip();
+        var menu = new ContextMenuStrip { ShowCheckMargin = true, ShowImageMargin = false }; // own check column, so the check doesn't overlap the text at high DPI
         menu.Items.Add("Open web interface", null, (_, _) => Process.Start(new ProcessStartInfo($"http://localhost:{Config.Port}") { UseShellExecute = true }));
         menu.Items.Add("Identify displays", null, (_, _) => Identify());
         menu.Items.Add("Show all", null, (_, _) => SetAll(true));
