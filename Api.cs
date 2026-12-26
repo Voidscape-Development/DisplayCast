@@ -74,6 +74,7 @@ static class Api
             app.MapPost($"/api/{action}", () => Do(() => App.SetAll(visible)));
         }
         app.MapPost("/api/identify", () => Do(App.Identify));
+        app.MapPost("/api/restart", () => Do(App.RestartPc));
 
         app.MapPut("/api/settings", (JsonObject s) =>
         {

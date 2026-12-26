@@ -10,7 +10,7 @@
   button { flex: 0 0 auto; padding: 0 10px; cursor: pointer; }
   button:hover { background: #4a4a4a; }
   .for { display: none; }
-  body[data-action=screen] .screen, body[data-action=source] .source, body[data-action=preset] .preset { display: flex; }
+  body[data-action=screen] .screen, body[data-action=source] .source, body[data-action=preset] .preset, body[data-action=restart] .restart { display: flex; }
   #msg { margin: 8px 0 0 98px; color: #f87171; min-height: 1em; }
 </style>
 </head>
@@ -23,6 +23,7 @@
   <label class="for source"><span>Slot</span><select data-setting="slot"></select></label>
   <label class="for source"><span>Source</span><select data-setting="source"></select></label>
   <label class="for preset"><span>Preset</span><select data-setting="preset"></select></label>
+  <label class="for restart"><span></span>Hold the key for 2 seconds to force restart the PC.</label>
   <div id="msg"></div>
 <script>
   const $ = (q) => document.querySelector(q);

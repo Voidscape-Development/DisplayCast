@@ -40,7 +40,6 @@ const kind = (action) => action.manifestId.split(".").pop();
 const isOn = {
 	screen: (s, st) => (s.screen === "*" ? st.screens.some((x) => x.state.visible) : !!screen(s, st)?.visible),
 	source: (s, st) => (screen(s, st)?.sources[+s.slot || 0] ?? "") === (s.source ?? ""),
-	preset: () => false,
 };
 const press = {
 	screen: async (s) => {
@@ -53,20 +52,28 @@ const press = {
 		return api(s, `screens/${encodeURIComponent(s.screen)}`, "PUT", { sources: Array.from(sources, (x) => x ?? null) });
 	},
 	preset: (s) => api(s, `presets/${encodeURIComponent(s.preset)}/apply`, "POST"),
+	restart: (s) => api(s, "restart", "POST"),
 };
 
-const show = (action, s, st) => action.isKey() && kind(action) !== "preset" && action.setState(st && isOn[kind(action)](s, st) ? 1 : 0);
+// Only the actions in isOn have a state to light up; the others just confirm.
+const show = (action, s, st) => action.isKey() && isOn[kind(action)] && action.setState(st && isOn[kind(action)](s, st) ? 1 : 0);
 
-streamDeck.actions.onKeyDown(async ({ action, payload: { settings: s } }) => {
+async function run(action, s) {
 	try {
-		if (!s.instance || (kind(action) !== "preset" && !s.screen)) throw new Error("Not configured");
+		if (!s.instance || (isOn[kind(action)] && !s.screen)) throw new Error("Not configured");
 		const st = await press[kind(action)](s);
-		kind(action) === "preset" ? action.showOk() : show(action, s, st);
+		isOn[kind(action)] ? show(action, s, st) : action.showOk();
 	} catch (e) {
 		streamDeck.logger.warn(`${action.manifestId}: ${e.message}`);
 		action.showAlert();
 	}
-});
+}
+
+// Restart only fires once its key has been held for 2 s, so a stray press can't take a PC down.
+const holds = new Map(); // action id -> timer
+streamDeck.actions.onKeyDown(({ action, payload: { settings: s } }) =>
+	kind(action) === "restart" ? holds.set(action.id, setTimeout(run, 2000, action, s)) : run(action, s));
+streamDeck.actions.onKeyUp(({ action }) => clearTimeout(holds.get(action.id)));
 
 // Keep key states in step with changes made elsewhere (web UI, other decks): one event stream per instance pushes its state on every change.
 const streams = new Map(); // instance -> { state, password }

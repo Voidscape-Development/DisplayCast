@@ -3,7 +3,7 @@
 	"Name": "DisplayCast",
 	"Version": "1.0.0.0",
 	"Author": "Voidscape Development",
-	"Description": "Control DisplayCast displays, sources and presets. Finds instances on the LAN or connects by IP.",
+	"Description": "Control DisplayCast displays, sources and presets, and restart its PC. Finds instances on the LAN or connects by IP.",
 	"URL": "https://github.com/Voidscape-Development/DisplayCast",
 	"UUID": "com.voidscape.displaycast",
 	"Icon": "imgs/plugin",
@@ -74,6 +74,20 @@
 			"States": [
 				{
 					"Image": "imgs/preset-key"
+				}
+			]
+		},
+		{
+			"Name": "Restart PC",
+			"UUID": "com.voidscape.displaycast.restart",
+			"Icon": "imgs/restart",
+			"Tooltip": "Force restart the PC a DisplayCast runs on. Hold the key for 2 seconds.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/restart-key"
 				}
 			]
 		}
