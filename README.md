@@ -12,6 +12,8 @@ background as a tray application; each display has its own independent window th
   resolution and frame rate (or "No signal") and thumbnails of the sources.
 - Tally: shown sources are told they are on program (on preview in a multiview of more than 4 slots).
 - *Identify* shows each display's name and resolution full-size on it for 5 seconds.
+- *Restart PC* force restarts the PC from the web interface, a Stream Deck key or the mobile app, closing everything on it
+  without saving. Set a `password` if not everyone on the network should be able to.
 - Presets that save and recall the state of all displays, exported and imported as a file, and recalled on a schedule.
 - "Show on startup" per display, plus "Run at Windows startup" for the application itself.
 
@@ -46,11 +48,12 @@ so you only need one address to reach them all; you can still connect to any ins
 ## Stream Deck
 
 The nightly release includes `com.voidscape.displaycast.streamDeckPlugin` (Stream Deck 7.1+); double-click it to install.
-It adds three actions:
+It adds four actions:
 
 - **Show / hide display**: toggle, show or hide one display or all of them. Lit while shown.
 - **Route source**: put an NDI/OMT source (or nothing) into a slot of a display. Lit while that source is there.
 - **Recall preset**: apply a saved preset.
+- **Restart PC**: force restart the PC the DisplayCast runs on. Hold the key for 2 seconds, so a stray press does nothing.
 
 Each key picks its DisplayCast from those the plugin finds on the LAN (the same multicast announcements, plus the
 instances each reachable one lists), or one added with *Add by IP* (`192.168.1.20`, or `host:port` if not on 8080),
@@ -87,6 +90,7 @@ Each screen has its `state` and a `signal` per slot: `null` (empty or hidden), `
 | `POST`   | `/api/screens/{id}/hide`     | Hide one screen                                  |
 | `POST`   | `/api/show`, `/api/hide`     | Show or hide all screens                         |
 | `POST`   | `/api/identify`              | Show each display's name on it for 5 s           |
+| `POST`   | `/api/restart`               | Force restart the PC (`shutdown /r /f /t 0`): open applications close without saving |
 | `PUT`    | `/api/settings`              | Any of `runAtStartup`, `name`, `port`, `password`, `discovery` (`null` clears name/password) |
 | `PUT`    | `/api/schedule`              | Replace the schedule: `[{"time": "09:30", "preset": "Sunday", "days": [0]}]` (0 = Sunday, empty = every day) |
 | `PUT`    | `/api/layouts/{name}`        | Save a custom layout: `[[x, y, w, h], …]`, 0–1 fractions, up to 16 |

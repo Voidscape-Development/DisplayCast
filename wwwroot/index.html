@@ -239,7 +239,8 @@ function render() {
       <label class="field">Password<input type="password" name="password" autocomplete="new-password" placeholder="${set.password ? 'Set — leave blank to keep it' : 'None'}"></label>
       ${set.password ? '<label class="check"><input type="checkbox" name="clear"> Remove the password</label>' : ''}
       <label class="check"><input type="checkbox" name="discovery" ${set.discovery ? 'checked' : ''}> Discoverable on the local network</label>
-      <div class="row"><span class="dim grow">A new port or password takes effect straight away.</span><button class="btn primary">Save</button></div></form></section>`;
+      <div class="row"><span class="dim grow">A new port or password takes effect straight away.</span><button class="btn primary">Save</button></div>
+      <div class="row"><span class="dim grow">Force restart closes everything on the PC without saving.</span><button type="button" class="btn" style="color:#fca5a5" onclick="confirm('Force restart ' + S.name + ' now?') && api('POST', 'restart')">Restart PC</button></div></form></section>`;
   drawBoard();
 }
 

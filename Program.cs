@@ -85,6 +85,9 @@ static class App
         Task.Delay(5100).ContinueWith(_ => ui.BeginInvoke(Apply)); // hide the windows that were hidden
     }
 
+    /// <summary>Force-restarts the PC: open applications are closed without saving.</summary>
+    public static void RestartPc() => Process.Start(new ProcessStartInfo("shutdown", "/r /f /t 0") { CreateNoWindow = true });
+
     public static void SetAll(bool visible)
     {
         foreach (var id in Screen.AllScreens.Select(Id)) Config.Screens[id] = State(id) with { Visible = visible };
